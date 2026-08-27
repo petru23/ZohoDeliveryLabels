@@ -831,20 +831,21 @@ class DeliveryCompanyExporter {
     });
 
     // Column widths — match the supplied template exactly.
-    const colWidths = [49.57, 26, 33.85, 27.14, 16.14, 13.14, 18.42, 14.14, 44, 54, 12.71, 12.14, 12];
+    const colWidths = [40, 30, 49.57, 26, 33.85, 16.14, 18.42, 14.14, 44, 54, 12.71, 12.14, 12];
     colWidths.forEach((w, i) => { worksheet.getColumn(i + 1).width = w; });
 
     // Header row
     const headers = [
-      'Name', 'Building/House Number', 'Street Name', 'City', 'State/Region',
-      'Postal', 'Country', 'Color', 'Phone', 'Note', 'Latitude', 'Longitude', 'Visit Time'
+      'Customer Name', 'Pick Up Location', 'CITY NAME', 'Building/House Number',
+      'Street Name', 'State/Region', 'Country', 'Color', 'Phone', 'Note',
+      'Latitude', 'Longitude', 'Visit Time'
     ];
     const headerRow = worksheet.getRow(1);
     headers.forEach((h, i) => { headerRow.getCell(i + 1).value = h; });
     headerRow.height = 101.25;
     for (let c = 1; c <= headers.length; c++) {
       const cell = headerRow.getCell(c);
-      cell.font = { bold: true, size: 26, color: { argb: 'FF000000' }, name: 'Calibri' };
+      cell.font = { bold: true, size: 20, color: { argb: 'FF000000' }, name: 'Calibri' };
       cell.alignment = { wrapText: true, vertical: 'middle' };
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF92D050' } };
       cell.border = {
@@ -856,22 +857,29 @@ class DeliveryCompanyExporter {
     }
 
     // Data rows — only populate the columns the courier needs:
-    // A=Suburb, B=Unit/House #, C=Street, I=Phone, J=Items.
-    // Constants: E=QLD, G=AU (Australia), H=Yellow. Everything else blank.
+    // A=Customer, C=Suburb, D=Unit/House #, E=Street, I=Phone, J=Items.
+    // Constants: B=Geebung Appliances (always the pick-up depot), F=QLD,
+    // G=AU (Australia), H=Yellow. Everything else blank.
     for (const delivery of deliveries) {
       // Same priority rule as the printed label: live customer record first,
       // invoice snapshot only as a last resort. Contact endpoint stores the
       // street line under `.address`; invoice endpoint uses `.street`.
       const streetOf = (a) => a && (a.street || a.address);
-      const pickAddr =
-        (streetOf(delivery.customer_shipping_address) && delivery.customer_shipping_address) ||
-        (streetOf(delivery.customer_billing_address) && delivery.customer_billing_address) ||
-        (streetOf(delivery.shipping_address) && delivery.shipping_address) ||
-        (streetOf(delivery.billing_address) && delivery.billing_address) ||
-        {};
+      const addressChain = [
+        delivery.customer_shipping_address,
+        delivery.customer_billing_address,
+        delivery.shipping_address,
+        delivery.billing_address,
+      ];
+      const pickAddr = addressChain.find(a => streetOf(a)) || {};
 
       const { unitNumber, streetName } = splitUnitAndStreet(streetOf(pickAddr) || '');
-      const suburb = pickAddr.city || '';
+      // The suburb must land in the CITY NAME column, so if the address we
+      // took the street from has no city, fall back down the same chain
+      // rather than shipping a blank suburb to the courier.
+      const suburb =
+        (pickAddr.city || '').trim() ||
+        (addressChain.find(a => a && (a.city || '').trim())?.city || '').trim();
       const state = pickAddr.state_code || pickAddr.state || 'QLD';
 
       const phone =
@@ -926,12 +934,12 @@ class DeliveryCompanyExporter {
       }
 
       const row = worksheet.addRow([
-        suburb,         // A: Name (suburb)
-        unitNumber,     // B: Building/House Number
-        streetName,     // C: Street Name
-        '',             // D: City — blank in template
-        state,          // E: State/Region
-        '',             // F: Postal — blank in template
+        delivery.customer_name || '', // A: Customer Name
+        'Geebung Appliances',         // B: Pick Up Location — always the depot
+        suburb,         // C: CITY NAME (suburb)
+        unitNumber,     // D: Building/House Number
+        streetName,     // E: Street Name
+        state,          // F: State/Region
         'AU (Australia)', // G: Country
         'Yellow',       // H: Color
         phone,          // I: Phone
@@ -942,7 +950,7 @@ class DeliveryCompanyExporter {
       row.height = 101.25;
       for (let c = 1; c <= 13; c++) {
         const cell = row.getCell(c);
-        cell.font = { size: 26, color: { argb: 'FF000000' }, name: 'Calibri' };
+        cell.font = { size: 20, color: { argb: 'FF000000' }, name: 'Calibri' };
         cell.alignment = { wrapText: true, vertical: 'middle' };
       }
     }
