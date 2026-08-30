@@ -840,7 +840,7 @@ class DeliveryCompanyExporter {
       'Street Name', 'State/Region', 'Country', 'Color', 'Phone', 'Note',
       'Latitude', 'Longitude', 'Visit Time'
     ];
-    const headerRow = worksheet.getRow(1);
+    const headerRow = worksheet.getRow(2);
     headers.forEach((h, i) => { headerRow.getCell(i + 1).value = h; });
     headerRow.height = 101.25;
     for (let c = 1; c <= headers.length; c++) {
