@@ -4,6 +4,7 @@ const axios = require('axios');
 const path = require('path');
 const fs = require('fs');
 const { addDays, format } = require('date-fns');
+const { getNextDeliveryDate } = require('./delivery-date');
 require('dotenv').config();
 
 const app = express();
@@ -232,9 +233,9 @@ class ZohoBooksAPI {
     };
   }
 
-  // Get all invoices for tomorrow's delivery
-  async getTomorrowDeliveries() {
-    return this.getDeliveriesForDate(format(addDays(new Date(), 1), 'yyyy-MM-dd'));
+  // Get all invoices for the next delivery day (skip Sunday after Saturday).
+  async getNextDeliveryDayDeliveries() {
+    return this.getDeliveriesForDate(format(getNextDeliveryDate(), 'yyyy-MM-dd'));
   }
 
   // Get all invoices for today's delivery
@@ -554,9 +555,8 @@ class DeliveryLabelGenerator {
       }
     }
 
-    // Generate filename as tomorrow's date (YYYY-MM-DD.xlsx)
-    const tomorrow = addDays(new Date(), 1);
-    const filename = `${format(tomorrow, 'yyyy-MM-dd')}.xlsx`;
+    // Generate filename as the next delivery date (YYYY-MM-DD.xlsx)
+    const filename = `${format(getNextDeliveryDate(), 'yyyy-MM-dd')}.xlsx`;
 
     // Generate in memory. On Vercel, files in /tmp don't survive across
     // invocations, so a separate /download/:filename request can't see
@@ -998,13 +998,13 @@ async function streamLabels(res, deliveries, downloadFilename, emptyMessage) {
   res.send(Buffer.from(buffer));
 }
 
-// Generate labels endpoint (for TOMORROW by default)
+// Generate labels for the next delivery day.
 app.get('/api/generate-labels', async (req, res) => {
   try {
-    console.log('Fetching tomorrow\'s deliveries from Zoho Books...');
-    const invoices = await zohoBooks.getTomorrowDeliveries();
-    const filename = `${format(addDays(new Date(), 1), 'yyyy-MM-dd')}.xlsx`;
-    await streamLabels(res, invoices, filename, 'No deliveries scheduled for tomorrow');
+    console.log('Fetching next delivery day\'s deliveries from Zoho Books...');
+    const invoices = await zohoBooks.getNextDeliveryDayDeliveries();
+    const filename = `${format(getNextDeliveryDate(), 'yyyy-MM-dd')}.xlsx`;
+    await streamLabels(res, invoices, filename, 'No deliveries scheduled for the next delivery day');
   } catch (error) {
     console.error('Label generation error:', error);
     res.status(500).json({ success: false, error: error.message });
@@ -1044,12 +1044,12 @@ async function streamCompanyExport(res, deliveries, downloadFilename, emptyMessa
   res.send(Buffer.from(buffer));
 }
 
-// Courier company export — tomorrow
+// Courier company export — next delivery day
 app.get('/api/generate-company-export', async (req, res) => {
   try {
-    const invoices = await zohoBooks.getTomorrowDeliveries();
-    const filename = `courier-${format(addDays(new Date(), 1), 'yyyy-MM-dd')}.xlsx`;
-    await streamCompanyExport(res, invoices, filename, 'No deliveries scheduled for tomorrow');
+    const invoices = await zohoBooks.getNextDeliveryDayDeliveries();
+    const filename = `courier-${format(getNextDeliveryDate(), 'yyyy-MM-dd')}.xlsx`;
+    await streamCompanyExport(res, invoices, filename, 'No deliveries scheduled for the next delivery day');
   } catch (error) {
     console.error('Company export error:', error);
     res.status(500).json({ success: false, error: error.message });
@@ -1188,10 +1188,10 @@ app.get('/api/debug/invoices', async (req, res) => {
     });
 
     const invoices = response.data.invoices || [];
-    const tomorrow = format(addDays(new Date(), 1), 'yyyy-MM-dd');
+    const nextDeliveryDate = format(getNextDeliveryDate(), 'yyyy-MM-dd');
     
     res.json({
-      tomorrow: tomorrow,
+      nextDeliveryDate,
       today: format(new Date(), 'yyyy-MM-dd'),
       totalInvoices: invoices.length,
       invoices: invoices.map(inv => ({

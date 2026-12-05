@@ -347,7 +347,7 @@
     <!-- DASHBOARD SECTION -->
     <div id="dashboardSection" class="dashboard-section">
       <h1>📦 Delivery Labels</h1>
-      <p class="subtitle">Click when ready - generates labels for tomorrow's deliveries</p>
+      <p class="subtitle">Click when ready - generates labels for the next delivery day</p>
 
       <div class="status-card">
         <h3>Manual Control</h3>
@@ -357,12 +357,12 @@
       <div id="message" class="message"></div>
 
       <button class="btn" id="generateBtn" onclick="generateLabels()">
-        <span id="btnText">Generate Labels for Tomorrow</span>
+        <span id="btnText">Generate Labels for Next Delivery Day</span>
         <div class="spinner" id="spinner"></div>
       </button>
 
       <button class="btn" id="courierBtn" onclick="generateCourierExport()" style="margin-top: 12px; background: #38a169;">
-        <span id="courierBtnText">Generate Courier Export (Tomorrow)</span>
+        <span id="courierBtnText">Generate Courier Export (Next Delivery Day)</span>
         <div class="spinner" id="courierSpinner"></div>
       </button>
 
@@ -395,7 +395,7 @@
       </div>
 
       <div class="footer">
-        Connected to Zoho Books • Filename = Tomorrow's Date • Click only when ready to print
+        Connected to Zoho Books • Filename = Next Delivery Date • Click only when ready to print
       </div>
     </div>
   </div>
